@@ -1,0 +1,21 @@
+{
+    "occupancy": 20,
+    "area": 900,
+    "no_of_robots": 4,
+    "noise": 0.05,
+    "obstacles":[[10.8, 20.2, 3.6, 2.5], [10.8, 9.8, 3.6, 2.5], [19.2, 3.6, 3.6, 2.5], [19.2, 10.8, 3.6, 2.5], [19.2, 26.4, 3.6, 2.5]],
+    "x_start":  [
+                    [1.44, 14.4, 0.0, 0.0],
+                    [12.5, 5.0, 0.0, 0.0],
+                    [17.5, 17.6, 0.0, 0.0],
+                    [28.56, 14.4, 0.0, 0.0]
+                ],
+    "x_end":    [
+                    [26.6, 20.1, 0.0, 0.0],
+                    [26.5, 10.2, 0.0, 0.0],
+                    [3.6, 22.8, 0.0, 0.0],
+                    [2.8, 10.3, 0.0, 0.0]
+                ],
+    "obs_collision": "/home/kazashi/Projects/RiAS/RiAS/model_training/robot_obstacle_collision_model_900.pth",
+    "inter_collision": "/home/kazashi/Projects/RiAS/RiAS/model_training/collision_model_beta_900.pth"
+}
