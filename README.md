@@ -104,8 +104,8 @@ Each `env_<n>.json` describes one problem instance:
   "obstacles": [[5.0, 7.5, 1.0, 2.0], [12.0, 3.0, 1.5, 1.5]],
   "x_start": [[1.0, 1.0, 0.0, 0.0], [1.0, 24.0, 0.0, 0.0]],
   "x_end": [[24.0, 24.0, 0.0, 0.0], [24.0, 1.0, 0.0, 0.0]],
-  "obs_collision": 0,
-  "inter_collision": 0
+  "obs_collision": path_to_collision_model,
+  "inter_collision": path_to_inter_agent_model
 }
 ```
 
