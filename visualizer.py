@@ -4,16 +4,18 @@ from matplotlib.animation import FuncAnimation
 import numpy as np
 
 class Visualizer():
-    def __init__(self, obstacles):
+    def __init__(self, obstacles, bounds=(0, 0, 30, 30)):
         self.obstacles = obstacles
+        self.bounds = bounds          # (x_min, y_min, x_max, y_max) of the map
 
-    def plot_path_and_tree(self, paths, trees=None, interval=100):
+    def plot_path_and_tree(self, paths, trees=None, interval=100, show=True, save_as=None):
+        """Animate the plans; `save_as` (e.g. plan.gif or plan.mp4) writes the animation to a file."""
         colors = [
-            ['#ff7f0e', '#d62728'],
-            ['#9467bd', '#1f77b4'],
-            ['#bcbd22', '#2ca02c'],
-            ['#8c564b', '#7f7f7f'],
-            ['#e377c2', '#17becf'],
+            ['#FF7F0E', '#D62728'],
+            ['#9467BD', '#1F77B4'],
+            ['#BCBD22', '#2CA02C'],
+            ['#8C564B', '#7F7F7F'],
+            ['#E377C2', '#17BECF'],
         ] * 2
 
         fig, ax = plt.subplots(figsize=(8, 8))
@@ -60,7 +62,7 @@ class Visualizer():
         lines, starts, goals, ellipses = [], [], [], []
 
         for i, (means, covs) in enumerate(flat_paths):
-            color = colors[i][1]
+            color = colors[i % len(colors)][1]
 
             line, = ax.plot([], [], color=color, linewidth=3, label=f'Agent {i+1} Path')
             start_scatter = ax.scatter([], [], color=color, marker='o')
@@ -86,8 +88,8 @@ class Visualizer():
 
             ellipses.append(agent_ellipses)
 
-        ax.set_xlim(0, 25)
-        ax.set_ylim(0, 25)
+        ax.set_xlim(self.bounds[0], self.bounds[2])
+        ax.set_ylim(self.bounds[1], self.bounds[3])
         ax.set_aspect('equal', adjustable='box')
         ax.autoscale(enable=False)
         ax.set_title("Multi-Agent Paths and Covariance Ellipses")
@@ -147,5 +149,8 @@ class Visualizer():
             blit=False
         )
 
-        plt.show()
+        if save_as:
+            ani.save(save_as, writer="pillow" if str(save_as).endswith(".gif") else None)
+        if show:
+            plt.show()
         return ani

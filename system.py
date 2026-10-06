@@ -14,80 +14,60 @@ class systemDescription():
                            [0, 1, 0, self.dt],
                            [0, 0, 1, 0],
                            [0, 0, 0, 1]])
-        self.B = np.array([[self.dt**2 / 2, 0],
-                           [0, self.dt**2 / 2],
+        self.B = np.array([[self.dt**2/2, 0],
+                           [0, self.dt**2/2],
                            [self.dt, 0],
-                           [0,  self.dt]])
-        
-        self.Q = np.diag([0.5, 0.5, 0.1, 0.1])  # x, y penalized more than vx, vy
+                           [0, self.dt]])
+
+        self.Q = np.diag([0.5, 0.5, 0.1, 0.1]) # x, y penalized more than vx, vy
         self.Q_disc = 0.01 * np.eye(4)
-        self.QT =  4.0 * np.eye(4)
+        self.QT = 4.0 * np.eye(4)
+        self._lqr_K = self._solve_lqr_gain()
+        self._neg_K = -self._lqr_K
+        self._A_cl = self.A - self.B @ self._lqr_K
+        self._cov_cache = {}
+        self._cov_cache_W = self.W
 
-    def compute_lqr_gain(self):
-        # Infinite-horizon LQR
+    def _solve_lqr_gain(self):
         P = solve_discrete_are(self.A, self.B, self.Q, self.R)
-        K = np.linalg.inv(self.B.T @ P @ self.B + self.R) @ (self.B.T @ P @ self.A)
-        return K
-    
-    def compute_gains(self, x_end, T):
-        # x_end = x_end.reshape(-1, 1)
-
-        n = self.A.shape[0]
-        m = self.B.shape[1]
-
-        # Initialize the P, q, K, and g matrices
-        P = np.zeros((n, n, T+1))
-        P[:, :, -1] = self.QT
-        q = np.zeros((n, T+1))
-        q[:, -1] = (-self.QT @ x_end).flatten()
-        K = np.zeros((m, n, T))
-        g = np.zeros((m, T))
-
-        # Backward pass for solving the Riccati equation
-        for t in range(T-1, -1, -1):
-            P[:, :, t] = self.Q_disc + np.matmul(np.matmul(self.A.T, P[:, :, t+1]), self.A) - np.matmul(np.matmul(np.matmul(np.matmul(np.matmul(np.matmul(self.A.T, P[:, :, t+1]), self.B), np.linalg.inv(self.R + np.matmul(np.matmul(self.B.T, P[:, :, t+1]), self.B))), self.B.T), P[:, :, t+1]), self.A)
-            K[:, :, t] = -np.matmul(np.matmul(np.matmul(np.linalg.inv(self.R + np.matmul(np.matmul(self.B.T, P[:, :, t+1]), self.B)), self.B.T), P[:, :, t+1]), self.A)
-            g[:, t] = -np.matmul(np.matmul(np.linalg.inv(self.R + np.matmul(np.matmul(self.B.T, P[:, :, t+1]), self.B)), self.B.T), q[:, t+1])
-            q[:, t] = np.matmul(self.A.T, q[:, t+1]) - (np.matmul(self.Q, x_end)).flatten() + (np.matmul(np.matmul(K[:, :, t].T, self.B.T), q[:, t+1])).flatten() + (np.matmul(np.matmul(np.matmul(self.A.T, P[:, :, t+1]), self.B), g[:, t])).flatten() + np.matmul(np.matmul(K[:, :, t].T, (self.R + np.matmul(np.matmul(self.B.T, P[:, :, t+1]), self.B))), g[:, t])
-
-        return K, g
+        return np.linalg.inv(self.B.T @ P @ self.B + self.R) @ (self.B.T @ P @ self.A)
 
     def steer_to_target(self, x_start, cov_start, x_target, T):
         n = self.A.shape[0]
         m = self.B.shape[1]
-        K_gain, g = self.compute_gains(x_end=x_target, T=T)
+        A, B, W = self.A, self.B, self.W
+        K = self._lqr_K
+        neg_K = self._neg_K
+        A_cl = self._A_cl
+
         x_path = np.zeros((n, T+1))
-        cov_path = np.zeros((n, n, T+1))
         u_path = np.zeros((m, T))
-        u_create = np.full((self.B.shape[1], T), 2)
-
         x_path[:, 0] = x_start.flatten()
-        cov_path[:, :, 0] = cov_start
-
-        K = self.compute_lqr_gain()
-        K_path = np.zeros((m, n, T))
-        target_path = np.zeros((n, T))
 
         for t in range(T):
-            # Compute error to target
             e = x_path[:, t] - x_target
-            u = - K @ e
-            # print(f"The K inside the class is {K} and the error is {e} and the input is {u}")
-            u_check = K_gain[:, :, t] @ x_path[:, t] + g[:, t]
-            # print(f'The gain is {K_gain[:, :, t]}')
-            u_path[:, t] = u
-            # u_path[:, t] = u_create[:, t]
+            u_path[:, t] = neg_K @ e
 
-            # Propagate state
-            x_path[:, t+1] = self.A @ x_path[:, t] + self.B @ u_path[:, t]
+            x_path[:, t+1] = A @ x_path[:, t] + B @ u_path[:, t]
+        
+        # Covariance depends only on how far the robot is from the initial state and not on the state x
+        # since we assume full state feedback
+        cov_start = np.asarray(cov_start, dtype=float)
+        if self.W is not self._cov_cache_W or len(self._cov_cache) > 4096:
+            self._cov_cache = {}
+            self._cov_cache_W = self.W
+        key = (T, cov_start.tobytes())
+        cached = self._cov_cache.get(key)
+        if cached is None:
+            cached = np.zeros((n, n, T+1))
+            cached[:, :, 0] = cov_start
+            for t in range(T):
+                cached[:, :, t+1] = A_cl @ cached[:, :, t] @ A_cl.T + W
+            self._cov_cache[key] = cached
+        cov_path = cached.copy()
 
-            # Propagate covariance under closed-loop
-            A_cl = self.A - self.B @ K
-            cov_path[:, :, t+1] = A_cl @ cov_path[:, :, t] @ A_cl.T + self.W
-            # cov_path[:, :, t+1] = self.A @ cov_path[:, :, t] @ self.A.T + self.W
-            K_path[:, :, t] = K
-            target_path[:, t] = x_target
-
+        K_path = np.repeat(K[:, :, None], T, axis=2)
+        target_path = np.repeat(np.asarray(x_target, dtype=float).reshape(n, 1), T, axis=1)
 
         return x_path, cov_path, u_path, target_path, K_path
 

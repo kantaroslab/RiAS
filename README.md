@@ -1,162 +1,73 @@
-# Risk-Aware Multi-Agent Motion Planning
+# Safe Multi-Robot Navigation under Uncertainty with User-Specified Risk Budget
 
-Reference implementation of a distributed, risk-aware motion planner for multiple
-stochastic agents navigating a cluttered environment. Each agent plans a
-belief-space path under a per-agent risk budget, iteratively reallocating risk
-against the other agents' current plans until no further improvement is found.
+The proposed algorithm plans control policies for multiple robots which are
+described by discrete-time stochastic systems so that the total probability
+of collision, with obstacles and each other, along with the probability
+of reaching the goal stays below a risk budget. Each robot plans with its
+own risk-aware planner' the robots then repeatedly replan against each
+other's plans, and the best improvement is adopted, until the total risk
+stops falling or falls under the budget.
 
-It contains the planner, a Monte Carlo simulator used to measure the empirical failure 
-rate of a plan, and a visualizer for the resulting trajectories and covariance ellipses.
+This repository contains the planner, a generator for random 25m x 25m
+environments, a Monte-Carlo check of the plans, and an animated viewer.
 
-## Contents
+## Installation
 
-```
-.
-├── run_env.py            # entry point: plan + simulate one environment, print results
-├── local_planner.py      # LocalOptimalPlanner: per-agent belief-space tree search
-├── system.py             # systemDescription: linear stochastic agent dynamics
-├── visualizer.py         # Visualizer: animated paths and covariance ellipses
-├── model_training/       # Contains the checkpoints and python framework of the neural networks that compute risk
-└── environments/
-    ├── env_1.json
-    ├── env_2.json
-    └── ...
-```
+Python 3.8 or newer.
 
-## Requirements
-
-- Python 3.8 or newer
-- `numpy`
-- `matplotlib` (only needed for `--print-path`)
-- `tqdm`
+First, create a virtual environment to ensure that installations here do
+not influence your system's local installations (Optional but recommended)
 
 ```bash
-pip install numpy matplotlib tqdm
+python3 -m venv RiAS && source RiAS/bin/activate
+```
+
+Run the following to download any dependencies needed
+
+```bash
+pip install -r requirements.txt
 ```
 
 ## Quick start
-
-Run environment 7 and print the results to the terminal:
-
-```bash
-python run_env.py 7
-```
-
-Same, but also animate the planned paths when the run finishes:
+Generate a random environment from its parameters, plan, and watch the result:
 
 ```bash
-python run_env.py 7 --print-path
+python3 plan.py --occupancy 20 --robots 4 --noise 0.05
 ```
 
-Fast iteration while developing — 50 Monte Carlo rollouts instead of 1000, with a
-fixed seed so the numbers are reproducible:
+You can also use the --seed argument to recreate an experiment.
+An example output for the command here is given below it.
 
 ```bash
-python run_single_env.py 7 --trials 50 --seed 0 --print-path
+python3 plan.py --occupancy 20 --robots 4 --noise 0.05 --seed 921927097
 ```
 
-Run from the directory holding the source files, with the environment JSONs in
-`./environments/`. Point elsewhere with `--env-dir`.
+Seed 921927097 (run again with --seed 921927097 to repeat this run)
+Environment: 20.0% occupancy, 4 robots, m_noise 0.05, 6 obstacles, 25m x 25m
+Goal region: within 1.0 m of each robot's goal.
+Robot separation: robots closer than 0.5 violate safety
+Planning...
+   feasible after 12 iteration(s): risk 0.0996, 1.21 s
+  stopped after 30 iteration(s): risk 0.0752, feasible, 2.61 s(4 worker(s))
+Total risk 0.0752 (budget 0.1): feasible
+Computation time 2.61 s, first feasible plan after 1.21 s
+Collision rte in 1000 simulated executions: 0.0700
 
-## Command-line options
-
-| Option | Default | Description |
-| --- | --- | --- |
-| `env` | *required* | Environment number, e.g. `7` loads `env_7.json`. |
-| `--env-dir PATH` | `./environments` next to the script | Directory containing `env_<n>.json`. |
-| `--trials N` | `1000` | Monte Carlo rollouts used to estimate the empirical failure rate. |
-| `--risk-threshold R` | `0.1` | Total risk below which a plan is recorded as feasible. |
-| `--seed S` | none | Seed for `numpy.random`, for reproducible runs. |
-| `--print-path` | off | Animate the planned paths with `visualizer.py` after reporting. |
-| `--no-progress` | off | Suppress the simulation progress bar. |
-
-`python3 run_env.py --help` prints the same list.
-
-## Output
-
-Results are printed to the terminal; nothing is written to disk.
-
-```
-Field meanings:
-
-- **path found** — whether total risk dropped below `--risk-threshold` at any point.
-- **iterations** — planner iterations, counting the initial path and delta reallocation.
-- **time taken** — wall-clock planning time, taking the slowest agent at each
-  iteration since the per-agent tree searches are independent and would run in
-  parallel in a distributed deployment.
-- **time to feasible path** — planning time at the moment the risk threshold was
-  first met.
-- **risk consumed** — sum of the per-agent risk bounds of the returned plan.
-- **empirical failure rate** — fraction of Monte Carlo rollouts in which any agent
-  entered an obstacle or came within 0.5 m of another agent. This is the sampled
-  counterpart to the analytical risk bound above.
-
-## Environment format
-
-Each `env_<n>.json` describes one problem instance:
-
-```json
-{
-  "no_of_robots": 4,
-  "area": 625,
-  "occupancy": 0.2,
-  "noise": 0.05,
-  "obstacles": [[5.0, 7.5, 1.0, 2.0], [12.0, 3.0, 1.5, 1.5]],
-  "x_start": [[1.0, 1.0, 0.0, 0.0], [1.0, 24.0, 0.0, 0.0]],
-  "x_end": [[24.0, 24.0, 0.0, 0.0], [24.0, 1.0, 0.0, 0.0]],
-  "obs_collision": path_to_collision_model,
-  "inter_collision": path_to_inter_agent_model
-}
-```
-
-| Key | Meaning |
-| --- | --- |
-| `no_of_robots` | Number of agents, `N`. |
-| `area` | Arena area; the workspace is the square `[0, sqrt(area)]^2`. |
-| `occupancy` | Fraction of the arena covered by obstacles. Recorded for reporting only. |
-| `noise` | Noise scale. Sets the initial covariance to `noise * I(4)` and the process noise to `noise * [[0,0,0,0],[0,0,0,0],[0,0,2,1],[0,0,1,2]]`. |
-| `obstacles` | List of `[cx, cy, w, h]` axis-aligned rectangles, where `w` and `h` are **half**-extents: the box spans `cx ± w` by `cy ± h`. |
-| `x_start` | Per-agent initial state, one 4-vector per agent. |
-| `x_end` | Per-agent goal state, one 4-vector per agent. |
-| `obs_collision` | Obstacle collision model passed to `LocalOptimalPlanner`. |
-| `inter_collision` | Inter-agent collision model passed to `LocalOptimalPlanner`. |
-
-Agent states are 4-dimensional with position in the first two components. The
-discretization step is `dt = 0.1`.
-
-## Visualization
-
-`--print-path` opens an animation showing each agent's trajectory together with
-2-sigma position covariance ellipses, obstacles drawn as gray rectangles, and
-start and goal markers.
-
-Two current limitations:
-
-- The color table holds 10 entries, so environments with more than 10 agents
-  raise `IndexError`.
-- Axis limits are fixed at `0`–`25`, matching `area = 625`. Environments with a
-  different area will be cropped or padded.
-
-## Reproducing the reported results
-
-`run_env.py` handles one environment per invocation. To sweep a set of
-environments with repeats, loop in the shell:
+A window then shows each robot's mean path and its 2-$\sigma$ uncertainty 
+ellipses. For more details on the arguments you can add to the command, run
 
 ```bash
-for env in $(seq 1 60); do
-  for rep in 1 2 3 4 5; do
-    python run_single_env.py "$env" --seed "$rep" | tee -a sweep.log
-  done
-done
+python3 plan.py --help
 ```
 
-Planning is stochastic, so single runs vary; the reported numbers are averaged
-over repeated trials per environment.
+## Files
 
-## Notes
-
-- Planning time is measured as the per-iteration maximum across agents rather
-  than the sum, reflecting that the agents plan concurrently.
-- The Monte Carlo simulator resamples each agent's initial state from the initial
-  covariance at the start of every rollout, and terminates a rollout at the first
-  constraint violation.
+| File | Contents |
+|---|---|
+| 'plan.py' | command-line entry point |
+| 'rias.py' | the multi-robot planner |
+| 'local_planner.py | single-robot risk-aware tree search |
+| 'risk_models.py' | exact per-step collision and goal-miss probabilities |
+| 'system.py' | robot, dynamics, LQR steering and covariance propagation |
+| 'environment.py' | random environment generator, loading and saving |
+| 'visualizer.py' | animated plot of the plan |
