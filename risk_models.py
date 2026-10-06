@@ -54,6 +54,10 @@ def obsatcle_prob_exact(mu, cov, boxes):
                    -_bvn_cdf(a1, b0, r) + _bvn_cdf(a0, b0, r))
     return np.clip(p, 0.0, 1.0)
 
+def outside_prob_exact(mu, cov, bounds):
+    x0, y0, x1, y1 = bounds
+    box = [((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2)]
+    return 1.0 - obsatcle_prob_exact(mu, cov, box)[..., 0]
 
 def _relative(mu_i, cov_i, mu_j, cov_j):
     d = np.asarray(mu_i, float) - np.asarray(mu_j, float)

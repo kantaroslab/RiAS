@@ -48,9 +48,10 @@ def main():
         print(f"Loaded {args.env}")
     else:
         env = random_environment(args.occupancy, args.robots, args.noise, seed=seed)
+    side = float(np.sqrt(env["area"]))
     print(f"Environment: {env['occupancy']}% occupancy, {env['no_of_robots']} robots, "
           f"m_noise {env['noise']}, {len(env['obstacles'])} obstacles, "
-          f"{np.sqrt(env['area']):.0f}m x {np.sqrt(env['area']):.0f}m")
+          f"{side:.0f}m x {side:.0f}m")
     if args.save_env:
         save_environment(env, args.save_env)
         print(f"Saved the environment to {args.save_env}")
@@ -71,8 +72,9 @@ def main():
         collision_rate = empirical_failure_rate(result["paths"], result["systems"], env["x_start"],
                                                 cov0, w0, env["obstacles"], n_rollouts=args.rollouts,
                                                 min_dist=args.robot_separation,
-                                                goal_tolerance=args.goal_tolerance, seed=seed)
-        print(f"Collision rte in {args.rollouts} simulated executions: {collision_rate:.4f}")
+                                                goal_tolerance=args.goal_tolerance, seed=seed,
+                                                bounds=(0, 0, side, side))
+        print(f"Collision rate in {args.rollouts} simulated executions: {collision_rate:.4f}")
 
     if args.save_plan:
         with open(args.save_plan, "w") as f:
@@ -84,7 +86,6 @@ def main():
         print(f"Saved the plan to {args.save_plan}")
 
     if args.save_animation or not args.no_show:
-        side = float(np.sqrt(env["area"]))
         Visualizer(env["obstacles"], bounds=(0, 0, side, side)).plot_path_and_tree(
             result["paths"], show=not args.no_show, save_as=args.save_animation)
         if args.save_animation:

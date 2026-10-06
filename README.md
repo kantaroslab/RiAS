@@ -43,16 +43,16 @@ python3 plan.py --occupancy 20 --robots 4 --noise 0.05 --seed 921927097
 ```
 
 ```text
-Seed 921927097 (run again with --seed 921927097 to repeat this run)
+Seed 2554793031 (run again with --seed 2554793031 to repeat this run)
 Environment: 20.0% occupancy, 4 robots, m_noise 0.05, 6 obstacles, 25m x 25m
 Goal region: within 1.0 m of each robot's goal.
 Robot separation: robots closer than 0.5 violate safety
 Planning...
-   feasible after 12 iteration(s): risk 0.0996, 1.21 s
-  stopped after 30 iteration(s): risk 0.0752, feasible, 2.61 s(4 worker(s))
-Total risk 0.0752 (budget 0.1): feasible
-Computation time 2.61 s, first feasible plan after 1.21 s
-Collision rte in 1000 simulated executions: 0.0700
+   feasible after 20 iteration(s): risk 0.0901, 2.41 s
+  stopped after 30 iteration(s): risk 0.0557, feasible, 3.44 s(4 worker(s))
+Total risk 0.0557 (budget 0.1): feasible
+Computation time 3.44 s, first feasible plan after 2.41 s
+Collision rate in 1000 simulated executions: 0.0670
 ```
 
 A window then shows each robot's mean path and its 2σ uncertainty 

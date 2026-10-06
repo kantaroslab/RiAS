@@ -114,6 +114,11 @@ class LocalOptimalPlanner:
         return risk_models.obsatcle_prob_exact(mean.reshape(-1, 2), cov4.reshape(-1, 2, 2),
                                                self._obs_centre).reshape(c, k, n_obs)
 
+    def _outside_values(self, mean, cov4):
+        c, k, _ = mean.shape
+        return risk_models.outside_prob_exact(mean.reshape(-1, 2), cov4.reshape(-1, 2, 2),
+                                              self.bounds).reshape(c, k)
+
     def _pair_values(self, rows):
         return risk_models.pair_prob_exact(rows[:, 0:2], rows[:, 4:8].reshape(-1, 2, 2),
                                            rows[:, 2:4], rows[:, 8:12].reshape(-1, 2, 2),
@@ -138,7 +143,8 @@ class LocalOptimalPlanner:
             for o in range(n_obs):
                 alpha = alpha + out[:, :, o]
         
-        beta = np.zeros((c, k))
+        beta = self._outside_values(mean, cov4)
+        gamma = np.zeros((c, k))
         rows, spans = [], []
         for ci, (_, _, adj) in enumerate(items):
             if adj:
@@ -160,9 +166,9 @@ class LocalOptimalPlanner:
                 acc = np.zeros(k)
                 for j in range(n):
                     acc = acc + block[j]
-                beta[ci] = acc
+                gamma[ci] = acc
 
-        terms = alpha + beta
+        terms = alpha + beta + gamma
         if width == 1:
             return terms[:, 0].tolist()
         delta = np.zeros(c)

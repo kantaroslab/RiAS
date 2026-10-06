@@ -31,7 +31,8 @@ def nominal_collision(paths, obstacles, T=10, min_dist=0.5):
     return False
 
 def empirical_failure_rate(paths, systems, x_start, Cov0, W0, obstacles,
-                           n_rollouts=1000, T=10, min_dist=0.5, goal_tolerance=1.0, seed=None):
+                           n_rollouts=1000, T=10, min_dist=0.5, goal_tolerance=1.0, 
+                           seed=None, bounds=None):
     
     rng = np.random.default_rng(seed)
     n_robots = len(paths)
@@ -78,6 +79,10 @@ def empirical_failure_rate(paths, systems, x_start, Cov0, W0, obstacles,
                 inside = ((boxes[:, 0] <= px) & (px <= boxes[:, 1])
                         & (boxes[:, 2] <= py) & (py <= boxes[:, 3]))
                 collided |= inside.any(axis=(1, 2))
+            if bounds is not None:
+                px, py = X[:, :, 0], X[:, :, 1]
+                collided |= ((px < bounds[0]) | (px > bounds[2])
+                            | (py  < bounds[1]) | (py > bounds[3])).any(axis=1)
 
             if collided.any():
                 failures += int(collided.sum())
