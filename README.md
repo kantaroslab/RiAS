@@ -56,7 +56,28 @@ Collision rate in 1000 simulated executions: 0.0670
 ```
 
 A window then shows each robot's mean path and its 2σ uncertainty 
-ellipses. For more details on the arguments you can add to the command, run
+ellipses.
+
+### Planning several times in parallel
+
+The planner is randomized, so different planner seeds give different plans
+in the same environment. The --q argument plans Q times in the same
+environment with the planner seeds seed, seed + 1, ..., seed + Q - 1, and
+runs several of these plans at the same time:
+
+```bash
+python3 plan.py --occupancy 20 --robots 4 --noise 0.05 --seed 1 --q 12
+```
+
+Each run plans with --workers processes (1 by default with --q), and as many
+runs as the CPU cores allow run at once. A table with each run's risk,
+feasibility, iterations, computation time and collision rate is printed, and
+the plan with the lowest risk is shown. With --save-plan, every run is saved.
+When more processes run at once than the computer has fast cores, the
+computation times include the time spent waiting for a core, so use --q to
+compare plans, and a single run to measure computation time.
+
+For more details on the arguments you can add to the command, run
 
 ```bash
 python3 plan.py --help
