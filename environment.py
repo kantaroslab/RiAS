@@ -1,7 +1,5 @@
 """ Generate random 25m x 25m environments with rectangular obstacles and robot start/goal pairs.
 
-Run directly to write a benchmark set of environments for every setting in SETTINGS."""
-
 import argparse
 import json
 import os
